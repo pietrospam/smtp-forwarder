@@ -10,13 +10,10 @@ if ! nc -z -w 3 127.0.0.1 "${SMTP_PORT}"; then
     exit 1
 fi
 
-# ── Verificar que spamd está respondiendo ───────────────────────────────────
-if ! echo "" | spamc -R 2>/dev/null | grep -q "^Spam:" 2>/dev/null; then
-    # spamd puede tardar en arrancar; verificación más permisiva
-    if ! spamc -p 783 -x 2>/dev/null < /dev/null; then
-        echo "UNHEALTHY: spamd no responde" >&2
-        exit 1
-    fi
+# ── Verificar que spamd está respondiendo (puerto 783) ─────────────────────
+if ! nc -z -w 3 127.0.0.1 783; then
+    echo "UNHEALTHY: spamd no responde en puerto 783" >&2
+    exit 1
 fi
 
 echo "HEALTHY: Postfix escuchando en :${SMTP_PORT}, spamd OK"

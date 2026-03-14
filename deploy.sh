@@ -176,9 +176,14 @@ sync_files() {
             "${SSH_USER}@${SSH_HOST}:${REMOTE_DIR}/docker/"
 
         # Subir .env (por separado para mayor control)
+        # Se copia tanto al directorio razíz como al subdirectorio docker/
+        # porque docker compose corre desde docker/ y necesita .env allí
         rsync -avz -e "ssh ${SSH_OPTS[*]}" \
             "${ENV_FILE}" \
             "${SSH_USER}@${SSH_HOST}:${REMOTE_DIR}/.env"
+        rsync -avz -e "ssh ${SSH_OPTS[*]}" \
+            "${ENV_FILE}" \
+            "${SSH_USER}@${SSH_HOST}:${REMOTE_DIR}/docker/.env"
     else
         # Fallback a scp
         warn "rsync no disponible, usando scp (más lento)..."
@@ -188,6 +193,9 @@ sync_files() {
         scp -P "${SSH_PORT}" "${SSH_OPTS[@]}" \
             "${ENV_FILE}" \
             "${SSH_USER}@${SSH_HOST}:${REMOTE_DIR}/.env"
+        scp -P "${SSH_PORT}" "${SSH_OPTS[@]}" \
+            "${ENV_FILE}" \
+            "${SSH_USER}@${SSH_HOST}:${REMOTE_DIR}/docker/.env"
     fi
 
     success "Archivos sincronizados."

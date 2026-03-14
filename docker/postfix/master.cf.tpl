@@ -32,6 +32,7 @@ virtual   unix  -       n       n       -       -       virtual
 lmtp      unix  -       -       n       -       -       lmtp
 anvil     unix  -       -       n       -       1       anvil
 scache    unix  -       -       n       -       1       scache
+postlog   unix-dgram n  -       n       -       1       postlogd
 
 # ─── Forwarder: entrega final via pipe ────────────────────────────────────────
 # Recibe el correo (con headers de SpamAssassin) y realiza el HTTP POST

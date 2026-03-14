@@ -11,6 +11,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     postfix \
     postfix-pcre \
     spamassassin \
+    spamd \
     spamc \
     python3 \
     python3-pip \
@@ -55,9 +56,11 @@ RUN chmod +x /entrypoint.sh /usr/local/bin/healthcheck.sh
 # Copiar configuración de supervisord (sobrescribe el config por defecto)
 COPY supervisord.conf /etc/supervisor/supervisord.conf
 
-# Directorios de trabajo de Postfix
+# Directorios de trabajo de Postfix + inicialización correcta de colas
 RUN mkdir -p /var/spool/postfix/private /var/spool/postfix/maildrop \
-    && chown -R postfix:postfix /var/spool/postfix
+    && chown -R postfix:postfix /var/spool/postfix \
+    && newaliases \
+    && postfix set-permissions 2>/dev/null || true
 
 # Directorio de logs
 RUN mkdir -p /var/log/supervisor

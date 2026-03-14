@@ -1,3 +1,6 @@
+# ─── Compatibilidad ─────────────────────────────────────────────────────
+compatibility_level = 3.6
+
 # ─── Identidad del servidor ─────────────────────────────────────────────────
 myhostname = ${SMTP_DOMAIN}
 mydomain   = ${SMTP_DOMAIN}
@@ -40,6 +43,10 @@ smtpd_banner = ${SMTP_DOMAIN} ESMTP
 disable_vrfy_command = yes
 smtpd_helo_required  = yes
 
+# ─── Logging directo a stdout (visible en docker logs) ─────────────────────
+# Disponible desde Postfix 3.4; elimina dependencia de syslog
+maillog_file = /dev/stdout
+
 # ─── Cola y tiempos ──────────────────────────────────────────────────────────
 # Tiempo máximo en cola: 1 día (evita acumulación indefinida)
 maximal_queue_lifetime  = 1d
@@ -52,5 +59,4 @@ minimal_backoff_time    = 300s
 message_size_limit = 26214400
 
 # ─── Logs ────────────────────────────────────────────────────────────────────
-# Los logs de Postfix van a syslog; rsyslog los redirige a stdout
-maillog_file = /var/log/mail.log
+# maillog_file = /dev/stdout está configurado más arriba (sección seguridad)
