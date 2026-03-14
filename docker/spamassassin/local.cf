@@ -1,0 +1,43 @@
+# SpamAssassin local configuration
+# /etc/spamassassin/local.cf
+#
+# NOTA: Este archivo es copiado al contenedor desde docker/spamassassin/local.cf
+# El SPAM_THRESHOLD se configura aqui como valor fijo (5.0 por defecto).
+# Para cambiar el umbral, modificar SPAM_THRESHOLD en .env y re-desplegar.
+# El entrypoint.sh ejecuta envsubst sobre este archivo si se desea configuración dinámica.
+
+# ─── Umbral de puntuación ────────────────────────────────────────────────────
+# El forwarder.py usa SPAM_THRESHOLD como variable de entorno para decidir.
+# Este valor en local.cf es el que SpamAssassin usa para marcar X-Spam-Flag.
+required_score          5.0
+
+# ─── Comportamiento de reportes ──────────────────────────────────────────────
+# report_safe 0: No encapsular el correo spam; solo añadir headers
+# report_safe 1: Encapsular el correo spam como adjunto (no recomendado para forwarding)
+report_safe             0
+
+# ─── Modificación del Subject ────────────────────────────────────────────────
+# Prefijar [SPAM] al asunto de correos marcados como spam
+rewrite_header Subject  [SPAM]
+
+# ─── Headers añadidos al correo ──────────────────────────────────────────────
+# Añadir X-Spam-Status a todos los correos (YES/NO, score, required)
+add_header all Status   _YESNO_, score=_SCORE_ required=_REQD_ tests=_TESTS_
+
+# Añadir X-Spam-Score para facilitar el parsing en forwarder.py
+add_header all Score    _SCORE_
+
+# ─── Configuración del cliente spamc ─────────────────────────────────────────
+# Timeout de conexión a spamd (segundos)
+# Configurar en spamc.conf si se necesita cambiar
+
+# ─── Configuración de red (para tests de red como URIBL, RBL) ────────────────
+# En entornos sin acceso a internet, deshabilitar tests de red para evitar timeouts
+# Descomentar la siguiente línea si el servidor no tiene acceso DNS externo:
+# skip_rbl_checks 1
+# dns_available  no
+
+# ─── Reglas locales personalizadas ───────────────────────────────────────────
+# Añadir reglas locales aquí si se necesita.
+# Ejemplo: puntuar correos que llegan sin subject
+# score MISSING_SUBJECT 2.0

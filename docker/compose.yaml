@@ -1,0 +1,53 @@
+services:
+  smtp-forwarder:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: ${CONTAINER_NAME:-smtp-forwarder}
+    restart: unless-stopped
+
+    # Variables de entorno inyectadas al contenedor
+    env_file:
+      - .env
+    environment:
+      - SMTP_DOMAIN=${SMTP_DOMAIN}
+      - SMTP_PORT=${SMTP_PORT:-25}
+      - ALLOWED_SENDER=${ALLOWED_SENDER}
+      - API_URL=${API_URL}
+      - API_TOKEN=${API_TOKEN:-}
+      - API_TIMEOUT=${API_TIMEOUT:-10}
+      - API_RETRY_COUNT=${API_RETRY_COUNT:-3}
+      - API_RETRY_DELAY=${API_RETRY_DELAY:-5}
+      - SPAM_THRESHOLD=${SPAM_THRESHOLD:-5.0}
+      - SPAM_REJECT=${SPAM_REJECT:-false}
+      - LOG_LEVEL=${LOG_LEVEL:-INFO}
+
+    # Puerto SMTP
+    ports:
+      - "${SMTP_PORT:-25}:25"
+
+    # Volúmenes persistentes
+    volumes:
+      - postfix_queue:/var/spool/postfix
+      - postfix_logs:/var/log
+
+    # Límites de recursos
+    deploy:
+      resources:
+        limits:
+          memory: 256m
+          cpus: "0.5"
+
+    # Healthcheck (definido también en Dockerfile, esto sobrescribe si se quiere)
+    healthcheck:
+      test: ["/usr/local/bin/healthcheck.sh"]
+      interval: 30s
+      timeout: 10s
+      start_period: 60s
+      retries: 3
+
+volumes:
+  postfix_queue:
+    driver: local
+  postfix_logs:
+    driver: local

@@ -1,0 +1,4 @@
+# forwarder.py uses only Python 3 standard library.
+# No third-party dependencies required.
+# If you want to use 'requests' instead of urllib, uncomment:
+# requests>=2.31.0
