@@ -46,6 +46,8 @@ export API_TIMEOUT="${API_TIMEOUT:-10}"
 export API_RETRY_COUNT="${API_RETRY_COUNT:-3}"
 export API_RETRY_DELAY="${API_RETRY_DELAY:-5}"
 export SPAM_THRESHOLD="${SPAM_THRESHOLD:-5.0}"
+export MAILPIT_HOST="${MAILPIT_HOST:-mailpit}"
+export MAILPIT_PORT="${MAILPIT_PORT:-1025}"
 EOF
 chmod 640 /etc/forwarder.env
 chown root:forwarder /etc/forwarder.env

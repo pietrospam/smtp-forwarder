@@ -24,6 +24,7 @@ import json
 import logging
 import os
 import re
+import smtplib
 import subprocess
 import sys
 import time
@@ -46,6 +47,11 @@ ALLOWED_SENDER  = os.environ.get("ALLOWED_SENDER", "").strip().lower()
 SPAM_THRESHOLD  = float(os.environ.get("SPAM_THRESHOLD", "5.0"))
 SPAM_REJECT     = os.environ.get("SPAM_REJECT", "false").strip().lower() == "true"
 LOG_LEVEL       = os.environ.get("LOG_LEVEL", "INFO").upper()
+
+# Mailpit fallback: cuando la API no está disponible el correo se guarda aquí
+MAILPIT_HOST    = os.environ.get("MAILPIT_HOST", "mailpit")
+MAILPIT_PORT    = int(os.environ.get("MAILPIT_PORT", "1025"))
+FALLBACK_HEADER = "X-Mailpit-Fallback"
 
 # ─── Logging ─────────────────────────────────────────────────────────────────
 logging.basicConfig(
@@ -410,6 +416,12 @@ def main() -> int:
 
     message_id = msg.get("Message-ID", "")
 
+    # Detectar loop: el correo ya fue guardado en Mailpit como fallback
+    # y Mailpit lo está reenviando de vuelta. No llamar la API de nuevo.
+    if msg.get(FALLBACK_HEADER) == "1":
+        log.info("mail.fallback_received skipping_api message_id=%s", message_id)
+        return EX_OK
+
     log.info(
         "mail.received sender=%s recipient=%s message_id=%s",
         envelope_sender, envelope_recipient, message_id,
@@ -475,12 +487,44 @@ def main() -> int:
         )
         return EX_OK
     else:
-        # Error temporal (5xx, timeout, red): tempfail para que Postfix reintente
+        # Error temporal (5xx, timeout, red): intentar guardar en Mailpit como fallback
         log.error(
             "mail.tempfail reason=api_unavailable status=%s message_id=%s",
             http_status, message_id,
         )
+        if send_to_mailpit_fallback(annotated_bytes, envelope_sender, envelope_recipient, message_id):
+            log.info("mail.fallback_ok message_id=%s — guardado en Mailpit", message_id)
+            return EX_OK  # Postfix considera entregado, no genera bounce
         return EX_UNAVAILABLE
+
+
+def send_to_mailpit_fallback(raw_bytes: bytes, sender: str, recipient: str, message_id: str | None) -> bool:
+    """
+    Reenvía el correo a Mailpit via SMTP cuando la API no está disponible.
+    Agrega X-Mailpit-Fallback: 1 para que el forwarder detecte el loop
+    y no reintente la API cuando Mailpit lo reenvíe de vuelta.
+    """
+    if not MAILPIT_HOST:
+        return False
+    try:
+        msg = email.message_from_bytes(raw_bytes)
+        del msg[FALLBACK_HEADER]  # Eliminar si ya existe (idempotente)
+        msg[FALLBACK_HEADER] = "1"
+        modified_bytes = msg.as_bytes()
+        with smtplib.SMTP(MAILPIT_HOST, MAILPIT_PORT, timeout=5) as smtp:
+            smtp.sendmail(
+                sender or "forwarder@localhost",
+                [recipient],
+                modified_bytes,
+            )
+        log.info(
+            "mail.fallback_to_mailpit message_id=%s host=%s:%d",
+            message_id, MAILPIT_HOST, MAILPIT_PORT,
+        )
+        return True
+    except Exception as exc:
+        log.error("mail.fallback_failed message_id=%s error=%s", message_id, exc)
+        return False
 
 
 if __name__ == "__main__":
