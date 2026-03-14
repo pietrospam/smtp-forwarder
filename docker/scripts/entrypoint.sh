@@ -35,6 +35,22 @@ envsubst '${ALLOWED_SENDER}' \
 postmap /etc/postfix/sender_access
 echo "==> [entrypoint] sender_access compilado."
 
+# ─── Generar archivo de entorno para forwarder-wrapper.sh ───────────────────
+# Postfix limpia el entorno antes de ejecutar procesos pipe.
+# El wrapper script lee estas vars desde este archivo.
+echo "==> [entrypoint] Generando /etc/forwarder.env..."
+cat > /etc/forwarder.env <<EOF
+export API_URL="${API_URL}"
+export API_TOKEN="${API_TOKEN:-}"
+export API_TIMEOUT="${API_TIMEOUT:-10}"
+export API_RETRY_COUNT="${API_RETRY_COUNT:-3}"
+export API_RETRY_DELAY="${API_RETRY_DELAY:-5}"
+export SPAM_THRESHOLD="${SPAM_THRESHOLD:-5.0}"
+EOF
+chmod 640 /etc/forwarder.env
+chown root:forwarder /etc/forwarder.env
+echo "==> [entrypoint] /etc/forwarder.env generado."
+
 # ─── Configurar SpamAssassin con SPAM_THRESHOLD ───────────────────────────────
 THRESHOLD="${SPAM_THRESHOLD:-5.0}"
 echo "==> [entrypoint] Configurando SpamAssassin required_score=${THRESHOLD}..."
@@ -47,7 +63,7 @@ echo "==> [entrypoint] Configurando permisos de Postfix..."
 postfix check 2>/dev/null || true
 
 # ─── Asegurar que el usuario forwarder puede leer el binary ──────────────────
-chmod +x /usr/local/bin/forwarder.py
+chmod +x /usr/local/bin/forwarder.py /usr/local/bin/forwarder-wrapper.sh
 
 # ─── Iniciar supervisord como PID 1 ──────────────────────────────────────────
 echo "==> [entrypoint] Configuración completa. Iniciando supervisord..."

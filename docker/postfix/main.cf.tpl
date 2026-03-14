@@ -10,16 +10,15 @@ myorigin   = ${SMTP_DOMAIN}
 mydestination = ${SMTP_DOMAIN}, localhost.localdomain, localhost
 mynetworks    = 127.0.0.0/8
 
+# Aceptar cualquier destinatario del dominio (el forwarder maneja la entrega)
+local_recipient_maps =
+
 # ─── Interfaces de escucha ───────────────────────────────────────────────────
 inet_interfaces = all
 inet_protocols  = all
 
 # ─── Restricciones SMTP (anti-relay) ────────────────────────────────────────
 smtpd_relay_restrictions =
-    permit_mynetworks,
-    reject
-
-smtpd_recipient_restrictions =
     permit_mynetworks,
     reject_unauth_destination
 

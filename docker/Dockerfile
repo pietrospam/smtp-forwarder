@@ -41,12 +41,13 @@ COPY postfix/sender_access.tpl /etc/postfix/sender_access.tpl
 # Copiar configuración de SpamAssassin
 COPY spamassassin/local.cf /etc/spamassassin/local.cf
 
-# Copiar el forwarder Python
+# Copiar el forwarder Python y su wrapper
 COPY forwarder/forwarder.py /usr/local/bin/forwarder.py
+COPY forwarder/forwarder-wrapper.sh /usr/local/bin/forwarder-wrapper.sh
 COPY forwarder/requirements.txt /tmp/requirements.txt
 RUN pip3 install --no-cache-dir --break-system-packages -r /tmp/requirements.txt 2>/dev/null || true \
-    && chmod +x /usr/local/bin/forwarder.py \
-    && chown forwarder:forwarder /usr/local/bin/forwarder.py
+    && chmod +x /usr/local/bin/forwarder.py /usr/local/bin/forwarder-wrapper.sh \
+    && chown forwarder:forwarder /usr/local/bin/forwarder.py /usr/local/bin/forwarder-wrapper.sh
 
 # Copiar scripts
 COPY scripts/entrypoint.sh /entrypoint.sh

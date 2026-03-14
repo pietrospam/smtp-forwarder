@@ -37,4 +37,4 @@ postlog   unix-dgram n  -       n       -       1       postlogd
 # ─── Forwarder: entrega final via pipe ────────────────────────────────────────
 # Recibe el correo (con headers de SpamAssassin) y realiza el HTTP POST
 forwarder unix  -       n       n       -       -       pipe
-  flags=Rq user=forwarder argv=/usr/local/bin/forwarder.py --sender=${sender} --recipient=${recipient}
+  flags=Rq user=forwarder argv=/usr/local/bin/forwarder-wrapper.sh --sender=${sender} --recipient=${recipient}
