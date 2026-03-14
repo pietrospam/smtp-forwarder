@@ -67,6 +67,35 @@ Ver [.env.example](.env.example) para la lista completa de variables.
 | `LOG_LEVEL` | Nivel de log del forwarder (default: INFO) | ✅ |
 | `CONTAINER_NAME` | Nombre del contenedor Docker | ✅ |
 
+## Mailpit — Cliente web de correo
+
+[Mailpit](https://github.com/axllent/mailpit) se despliega junto con smtp-forwarder en el servidor. Accedé a la UI desde el navegador para componer correos y ver el resultado del pipeline completo.
+
+**Acceso a la web UI:**
+
+```bash
+# Opción A — Directo (puerto 8025 abierto en el firewall)
+http://<SERVER_IP>:8025
+
+# Opción B — Túnel SSH (recomendado si el puerto no está público)
+ssh -L 8025:localhost:8025 $SSH_USER@$SSH_HOST
+# Luego abrir: http://localhost:8025
+```
+
+**Flujo:** Correo compuesto en Mailpit → relay SMTP interno → Postfix → SpamAssassin → forwarder.py → API.
+
+```bash
+# Ver logs de Mailpit en el servidor
+./deploy.sh logs
+```
+
+| Variable | Default | Descripción |
+|---|---|---|
+| `MAILPIT_WEB_PORT` | `8025` | Puerto del panel web en el servidor |
+| `MAILPIT_SMTP_PORT` | `1025` | Puerto SMTP externo de Mailpit |
+
+---
+
 ## Prueba rápida post-despliegue
 
 ```bash

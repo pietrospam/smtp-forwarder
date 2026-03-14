@@ -30,6 +30,7 @@
 19. [Criterios de aceptación](#19-criterios-de-aceptación)
 20. [Plan de pruebas](#20-plan-de-pruebas)
 21. [Checklist de implementación](#21-checklist-de-implementación)
+22. [Entorno de pruebas local (Mailpit)](#22-entorno-de-pruebas-local-mailpit)
 
 ---
 
@@ -68,13 +69,14 @@ Proveer una solución **automatizada, contenedorizada y configurable** que:
 | Soporte de rollback básico | ✅ |
 | Archivo `.env.example` | ✅ |
 | Documentación de mejoras futuras de seguridad | ✅ |
+| Cliente web de correo (**Mailpit**) en el servidor | ✅ |
 
 ---
 
 ## 4. Fuera de alcance
 
 - Envío de correos salientes (solo recepción y forwarding interno).
-- Interfaz web de administración o dashboard.
+- Interfaz web de **administración avanzada o dashboard de producción** (más allá de Mailpit).
 - Almacenamiento persistente de correos recibidos (no es un buzón).
 - Validación SPF/DKIM/DMARC (documentado como mejora futura).
 - Cifrado TLS/STARTTLS en la recepción SMTP (mejora futura).
@@ -1041,6 +1043,26 @@ Esperado: "<-- 554 5.7.1 Relay access denied"
 4. Esperado: los logs NO contienen "mi-token-secreto" (aparece enmascarado o ausente)
 ```
 
+#### T-12 — Envío de correo desde interfaz web Mailpit
+
+```
+# Requisito: servidor desplegado con ./deploy.sh
+
+1. Abrir navegador en http://$SSH_HOST:$MAILPIT_WEB_PORT (default: 8025)
+2. Usar el botón "+  Compose" en la UI de Mailpit
+3. Completar:
+   From:    pietrosoft@gmail.com
+   To:      inbox@$SMTP_DOMAIN
+   Subject: Test desde Mailpit Web UI
+   Body:    Correo de prueba enviado desde la interfaz web.
+4. Hacer clic en "Send"
+
+Esperado:
+  - Mailpit muestra el correo en su bandeja (capturado antes del relay)
+  - Mailpit lo reenvía via relay SMTP interno al smtp-forwarder:25
+  - Logs del contenedor smtp-forwarder muestran: mail.received + api.post status=2xx
+```
+
 ---
 
 ## 21. Checklist de implementación
@@ -1134,9 +1156,87 @@ El siguiente checklist está pensado para guiar la implementación automática p
 
 - [ ] Build de imagen sin errores: `docker build -t smtp-forwarder ./docker`.
 - [ ] Contenedor arranca y pasa healthcheck en prueba local con docker compose.
-- [ ] Ejecutar pruebas T-01 a T-11 de sección 20.
+- [ ] Ejecutar pruebas T-01 a T-12 de sección 20.
 - [ ] Todos los criterios de aceptación (CA-01 a CA-08) verificados.
 - [ ] `.env` no está en el repositorio (verificar `.gitignore`).
+
+### Fase 10 — Mailpit (cliente web en el servidor)
+
+- [ ] Servicio `mailpit` definido en `compose.yaml` sin `profiles` (siempre activo).
+- [ ] Variables `MAILPIT_WEB_PORT` y `MAILPIT_SMTP_PORT` en `.env.example`.
+- [ ] `MP_SMTP_RELAY_HOST` apunta al servicio `smtp-forwarder` dentro de la red Docker.
+- [ ] `MP_SMTP_RELAY_ALL=true` configurado para relayar automáticamente todo el correo capturado.
+- [ ] `docker compose up -d` arranca smtp-forwarder + mailpit sin errores.
+- [ ] Web UI accesible en `http://$SSH_HOST:${MAILPIT_WEB_PORT}` desde el navegador.
+- [ ] Puerto `MAILPIT_WEB_PORT` abierto en el firewall del servidor (o tunel SSH como alternativa, ver sección 22.4).
+- [ ] Correo compuesto desde la web UI de Mailpit llega al pipeline smtp-forwarder (T-12 pasa).
+
+---
+
+## 22. Mailpit — Cliente web de correo
+
+### 22.1 Descripción
+
+**Mailpit** (`axllent/mailpit`) es un servidor SMTP liviano con interfaz web que se integra al stack como **servicio permanente** (se despliega junto con smtp-forwarder en el servidor remoto). Permite componer, enviar e inspeccionar correos desde cualquier navegador sin instalar nada adicional.
+
+Cuando está activo, Mailpit:
+
+1. Expone una **web UI** en `http://<SERVER_IP>:${MAILPIT_WEB_PORT}` (default: `8025`) para componer, enviar e inspeccionar correos.
+2. Expone un **servidor SMTP** en el puerto `${MAILPIT_SMTP_PORT}` (default: `1025`) para recibir correos de clientes externos.
+3. **Reenvía automáticamente** todo correo recibido al smtp-forwarder via relay interno (red Docker) para ejercitar el pipeline completo de recepción → filtrado → HTTP POST.
+
+### 22.2 Flujo con Mailpit
+
+```
+Usuario (navegador)
+  │
+  ┌────────────────── Web UI ──────────────────┐
+  │ http://<SERVER_IP>:8025                          │
+  │ (From: pietrosoft@gmail.com, To: inbox@SMTP_DOMAIN) │
+  └───────────────────────────────────────────────────┘
+        │
+        ▼ SMTP relay interno (red Docker)
+  ┌─────────────────────────────────────────────────────┐
+  │  smtp-forwarder:25 (Postfix)                              │
+  │    └──► SpamAssassin                                      │
+  │         └──► forwarder.py ───► HTTP POST ───► API_URL   │
+  └─────────────────────────────────────────────────────┘
+```
+
+### 22.3 Comandos de operación
+
+```bash
+# Ver logs de Mailpit
+./deploy.sh logs          # incluye todos los servicios
+ssh $SSH_USER@$SSH_HOST "docker logs ${CONTAINER_NAME}-mailpit -f"
+
+# Abrir la UI (desde la máquina con acceso SSH, sin abrir el puerto 8025 en el firewall)
+ssh -L 8025:localhost:8025 $SSH_USER@$SSH_HOST
+# Luego abrir: http://localhost:8025
+```
+
+### 22.4 Acceso a la web UI — opciones
+
+| Opción | Descripción | Requisito |
+|---|---|---|
+| **Directo** | `http://<SERVER_IP>:8025` | Puerto 8025 abierto en firewall |
+| **Túnel SSH** | `ssh -L 8025:localhost:8025 user@server` | Solo acceso SSH (recomendado) |
+
+> **Recomendación:** Si el servidor está expuesto a internet, preferir el túnel SSH para no exponer el puerto 8025 públicamente. Mailpit no tiene autenticación habilitada en la configuración base del MVP.
+
+### 22.5 Variables de entorno de Mailpit
+
+| Variable | Default | Descripción |
+|---|---|---|
+| `MAILPIT_WEB_PORT` | `8025` | Puerto del panel web en el host |
+| `MAILPIT_SMTP_PORT` | `1025` | Puerto SMTP externo del host |
+
+### 22.6 Consideraciones
+
+- Mailpit se levanta **siempre** junto con smtp-forwarder (`docker compose up -d` incluye ambos).
+- Mailpit captura todos los correos que pasan por su servidor SMTP y los muestra en la UI, incluso antes de ser relayados al smtp-forwarder. Esto permite inspeccionar el correo original y el estado del relay.
+- Si `API_URL` no está disponible, los correos quedarán en la cola de Postfix (comportamiento esperado; ver sección 16.3).
+- Mailpit **no almacena correos de forma persistente** por defecto (se pierde al reiniciar el contenedor). Si se necesita persistencia, montar un volumen en `/data`.
 
 ---
 
