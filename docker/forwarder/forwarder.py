@@ -255,10 +255,15 @@ def build_payload(
     """Construye el payload JSON completo según la spec (sección 14.1)."""
     now_utc = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
+    # Extraer la parte local del destinatario (antes del @)
+    recipient_clean = envelope_recipient.strip().lstrip("<").rstrip(">")
+    mailbox = recipient_clean.split("@")[0] if "@" in recipient_clean else recipient_clean
+
     return {
         "envelope": {
             "sender":    envelope_sender,
             "recipient": envelope_recipient,
+            "mailbox":   mailbox,
         },
         "headers": {
             "from":       decode_mime_header(msg.get("From")),
