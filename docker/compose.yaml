@@ -68,6 +68,12 @@ services:
       # Escuchar en todas las interfaces
       MP_UI_BIND_ADDR: "0.0.0.0:8025"
       MP_SMTP_BIND_ADDR: "0.0.0.0:1025"
+      # Persistencia: guardar mensajes en disco (sobrevive reinicios)
+      MP_DATA_FILE: /data/mailpit.db
+      MP_MAX_MESSAGES: "${MAILPIT_MAX_MESSAGES:-500}"
+
+    volumes:
+      - mailpit_data:/data
 
     deploy:
       resources:
@@ -79,5 +85,7 @@ volumes:
   postfix_queue:
     driver: local
   postfix_logs:
+    driver: local
+  mailpit_data:
     driver: local
 

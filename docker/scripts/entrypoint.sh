@@ -26,10 +26,17 @@ echo "==> [entrypoint] Instalando /etc/postfix/master.cf..."
 cp /etc/postfix/master.cf.tpl /etc/postfix/master.cf
 
 # ─── Generar sender_access desde plantilla ───────────────────────────────────
-echo "==> [entrypoint] Generando /etc/postfix/sender_access (remitente: ${ALLOWED_SENDER})..."
-envsubst '${ALLOWED_SENDER}' \
-    < /etc/postfix/sender_access.tpl \
-    > /etc/postfix/sender_access
+echo "==> [entrypoint] Generando /etc/postfix/sender_access (remitentes: ${ALLOWED_SENDER})..."
+# El template contiene solo comentarios.
+# Aquí generamos el mapa real con todos los remitentes permitidos.
+cp /etc/postfix/sender_access.tpl /etc/postfix/sender_access
+IFS=',' read -ra _SENDERS <<< "${ALLOWED_SENDER}"
+for _sender in "${_SENDERS[@]}"; do
+    _sender_trimmed=$(echo "${_sender}" | xargs)
+    if [[ -n "${_sender_trimmed}" ]]; then
+        echo "${_sender_trimmed}    OK" >> /etc/postfix/sender_access
+    fi
+done
 
 # Compilar mapa hash de sender_access
 postmap /etc/postfix/sender_access

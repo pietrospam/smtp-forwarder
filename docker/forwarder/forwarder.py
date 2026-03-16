@@ -43,7 +43,9 @@ API_TOKEN       = os.environ.get("API_TOKEN", "")
 API_TIMEOUT     = int(os.environ.get("API_TIMEOUT", "10"))
 API_RETRY_COUNT = int(os.environ.get("API_RETRY_COUNT", "3"))
 API_RETRY_DELAY = int(os.environ.get("API_RETRY_DELAY", "5"))
-ALLOWED_SENDER  = os.environ.get("ALLOWED_SENDER", "").strip().lower()
+# Lista separada por comas (case-insensitive). Ej: "a@x.com,b@y.com".
+ALLOWED_SENDER  = os.environ.get("ALLOWED_SENDER", "").strip()
+ALLOWED_SENDERS = [s.strip().lower() for s in ALLOWED_SENDER.split(",") if s.strip()]
 SPAM_THRESHOLD  = float(os.environ.get("SPAM_THRESHOLD", "5.0"))
 SPAM_REJECT     = os.environ.get("SPAM_REJECT", "false").strip().lower() == "true"
 LOG_LEVEL       = os.environ.get("LOG_LEVEL", "INFO").upper()
@@ -398,10 +400,10 @@ def main() -> int:
 
     # ── Validación del envelope sender (segunda capa, tras Postfix) ─────────
     sender_normalized = envelope_sender.lower().lstrip("<").rstrip(">")
-    if ALLOWED_SENDER and sender_normalized != ALLOWED_SENDER:
+    if ALLOWED_SENDERS and sender_normalized not in ALLOWED_SENDERS:
         log.warning(
             "mail.rejected reason=sender_not_allowed sender=%s allowed=%s",
-            envelope_sender, ALLOWED_SENDER,
+            envelope_sender, ",".join(ALLOWED_SENDERS),
         )
         # Exit 0: descarte silencioso (Postfix no genera bounce)
         # El rechazo real ya ocurrió en la capa de smtpd_sender_restrictions.
@@ -483,23 +485,21 @@ def main() -> int:
     if http_status is not None and 200 <= http_status < 300:
         log.info("mail.delivered message_id=%s", message_id)
         return EX_OK
-    elif http_status is not None and 400 <= http_status < 500:
-        # Error permanente (configuración, autenticación): descartar para no
-        # saturar la cola de Postfix con reintentos infinitos.
-        log.error(
-            "mail.discarded reason=api_permanent_error status=%d message_id=%s",
-            http_status, message_id,
-        )
-        return EX_OK
     else:
-        # Error temporal (5xx, timeout, red): intentar guardar en Mailpit como fallback
-        log.error(
-            "mail.tempfail reason=api_unavailable status=%s message_id=%s",
-            http_status, message_id,
-        )
+        # Cualquier error (4xx, 5xx, timeout, red): intentar guardar en Mailpit
+        if http_status is not None and 400 <= http_status < 500:
+            log.error(
+                "mail.error reason=api_client_error status=%d message_id=%s",
+                http_status, message_id,
+            )
+        else:
+            log.error(
+                "mail.tempfail reason=api_unavailable status=%s message_id=%s",
+                http_status, message_id,
+            )
         if send_to_mailpit_fallback(annotated_bytes, envelope_sender, envelope_recipient, message_id):
             log.info("mail.fallback_ok message_id=%s — guardado en Mailpit", message_id)
-            return EX_OK  # Postfix considera entregado, no genera bounce
+            return EX_OK
         return EX_UNAVAILABLE
 
 
